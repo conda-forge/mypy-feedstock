@@ -2,7 +2,7 @@
 schema_version: 1
 
 context:
-  version: "2.4.1"
+  version: "2.5.0"
   # used in host and run
   ast_serialize_min: "0.12.1"
   ast_serialize_max: "1.0.0"
@@ -23,7 +23,7 @@ recipe:
 
 source:
   url: https://pypi.org/packages/source/m/mypy/mypy-${{ version }}.tar.gz
-  sha256: 63b590965691e540a335fa74dadf31a7069142f6b72e234689bbd244edf55623
+  sha256: 98b7f06ae06aa27862e051eb6ac72292f23f6dc2db0a38086febec62d4256ad6
 
 build:
   number: 0
