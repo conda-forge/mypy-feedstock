@@ -12,6 +12,8 @@ context:
   typing_extensions_min: "4.16.0"
   psutil_min: "4.0"
   setuptools_min: "77.0.3"
+  # #159: linux-ppc64le doesn't compile
+  use_mypyc: ${{ "0" if target_platform != "linux-ppc64le" else "1" }}
   # test
   ## using current `python_min: 3.11` finds an `[unreachable]`
   python_self_check: "3.10"
@@ -37,7 +39,7 @@ outputs:
     build:
       script:
         env:
-          MYPY_USE_MYPYC: "1"
+          MYPY_USE_MYPYC: ${{ use_mypyc }}
         content:
           - ${{ PYTHON }} -m pip install . --no-deps -vv --no-build-isolation --disable-pip-version-check --check-build-dependencies
       python:
@@ -87,7 +89,11 @@ outputs:
           pip_check: true
       - package_contents:
           site_packages:
-            - mypy/*.${{ py_bin }}
+            - mypy/**
+            - mypy-${{ version }}.dist-info/**
+            - if: use_mypyc == "1"
+              then:
+                - mypy/*.${{ py_bin }}
       - script:
           - mkdir tmp || md tmp
           - cd tmp
@@ -110,13 +116,9 @@ outputs:
             - setuptools
             - types-psutil
         script:
-          - if: target_platform == "linux-ppc64le"
-            then:
-              - echo "self-check fails on linux-ppc64le"
-            else:
-              # 20 tests fail due to assumptions about relative paths in site-packages
-              # - pytest -vv --tb=long --color=yes --pyargs mypy
-              - mypy -p mypy --num-workers=2 --config-file=mypy_self_check.ini --python-version=${{ python_self_check }}
+          # 20 tests fail due to assumptions about relative paths in site-packages
+          # - pytest -vv --tb=long --color=yes --pyargs mypy
+          - mypy -p mypy --num-workers=2 --config-file=mypy_self_check.ini --python-version=${{ python_self_check }}
       # explicit check of minimum runtime pins
       - requirements:
           run:
