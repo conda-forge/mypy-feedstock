@@ -2,16 +2,18 @@
 schema_version: 1
 
 context:
-  version: "2.4.1"
+  version: "2.5.0"
   # used in host and run
-  ast_serialize_min: "0.12.1"
+  ast_serialize_min: "0.13.1"
   ast_serialize_max: "1.0.0"
-  mypy_extensions_min: "1.0.0"
+  mypy_extensions_min: "1.2.0"
   pathspec_min: "1.0.0"
-  python_librt_min: "0.16.0"
+  python_librt_min: "0.17.0"
   typing_extensions_min: "4.16.0"
   psutil_min: "4.0"
   setuptools_min: "77.0.3"
+  # #159: linux-ppc64le doesn't compile
+  use_mypyc: ${{ "0" if target_platform == "linux-ppc64le" else "1" }}
   # test
   ## using current `python_min: 3.11` finds an `[unreachable]`
   python_self_check: "3.10"
@@ -23,7 +25,7 @@ recipe:
 
 source:
   url: https://pypi.org/packages/source/m/mypy/mypy-${{ version }}.tar.gz
-  sha256: 63b590965691e540a335fa74dadf31a7069142f6b72e234689bbd244edf55623
+  sha256: 98b7f06ae06aa27862e051eb6ac72292f23f6dc2db0a38086febec62d4256ad6
 
 build:
   number: 0
@@ -37,7 +39,7 @@ outputs:
     build:
       script:
         env:
-          MYPY_USE_MYPYC: "1"
+          MYPY_USE_MYPYC: ${{ use_mypyc }}
         content:
           - ${{ PYTHON }} -m pip install . --no-deps -vv --no-build-isolation --disable-pip-version-check --check-build-dependencies
       python:
@@ -87,7 +89,11 @@ outputs:
           pip_check: true
       - package_contents:
           site_packages:
-            - mypy/*.${{ py_bin }}
+            - mypy/**
+            - mypy-${{ version }}.dist-info/**
+            - if: use_mypyc == "1"
+              then:
+                - mypy/*.${{ py_bin }}
       - script:
           - mkdir tmp || md tmp
           - cd tmp
@@ -110,13 +116,20 @@ outputs:
             - setuptools
             - types-psutil
         script:
-          - if: target_platform == "linux-ppc64le"
-            then:
-              - echo "self-check fails on linux-ppc64le"
-            else:
-              # 20 tests fail due to assumptions about relative paths in site-packages
-              # - pytest -vv --tb=long --color=yes --pyargs mypy
-              - mypy -p mypy --num-workers=2 --config-file=mypy_self_check.ini --python-version=${{ python_self_check }}
+          # 20 tests fail due to assumptions about relative paths in site-packages
+          # - pytest -vv --tb=long --color=yes --pyargs mypy
+          - mypy -p mypy --num-workers=2 --config-file=mypy_self_check.ini --python-version=${{ python_self_check }}
+      # explicit check of minimum runtime pins
+      - requirements:
+          run:
+            - pip
+            - ast-serialize ${{ ast_serialize_min }}.*
+            - mypy_extensions ${{ mypy_extensions_min }}.*
+            - pathspec ${{ pathspec_min }}.*
+            - python-librt ${{ python_librt_min }}.*
+            - typing_extensions ${{ typing_extensions_min }}.*
+        script:
+          - pip check
 
   - package:
       name: mypyc
