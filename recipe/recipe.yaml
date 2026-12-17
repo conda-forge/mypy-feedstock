@@ -117,6 +117,17 @@ outputs:
               # 20 tests fail due to assumptions about relative paths in site-packages
               # - pytest -vv --tb=long --color=yes --pyargs mypy
               - mypy -p mypy --num-workers=2 --config-file=mypy_self_check.ini --python-version=${{ python_self_check }}
+      # explicit check of minimum runtime pins
+      - requirements:
+          run:
+            - pip
+            - ast-serialize ${{ ast_serialize_min }}.*
+            - mypy_extensions ${{ mypy_extensions_min }}.*
+            - pathspec ${{ pathspec_min }}.*
+            - python-librt ${{ python_librt_min }}.*
+            - typing_extensions ${{ typing_extensions_min }}.*
+        script:
+          - pip check
 
   - package:
       name: mypyc
