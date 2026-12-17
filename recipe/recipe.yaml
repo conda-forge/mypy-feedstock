@@ -13,7 +13,7 @@ context:
   psutil_min: "4.0"
   setuptools_min: "77.0.3"
   # #159: linux-ppc64le doesn't compile
-  use_mypyc: ${{ "0" if target_platform != "linux-ppc64le" else "1" }}
+  use_mypyc: ${{ "0" if target_platform == "linux-ppc64le" else "1" }}
   # test
   ## using current `python_min: 3.11` finds an `[unreachable]`
   python_self_check: "3.10"
