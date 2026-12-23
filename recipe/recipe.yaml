@@ -28,7 +28,7 @@ source:
   sha256: 98b7f06ae06aa27862e051eb6ac72292f23f6dc2db0a38086febec62d4256ad6
 
 build:
-  number: 0
+  number: 1
   # fails after two hours with:
   # {standard input}:19746030: Error: operand out of range (0xfffffffffdfce3e8 is not between 0xfffffffffe000000 and 0x1fffffc)
   skip: target_platform == "linux-ppc64le" and "cp314t" in python
