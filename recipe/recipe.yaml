@@ -12,11 +12,11 @@ context:
   typing_extensions_min: "4.16.0"
   psutil_min: "4.0"
   setuptools_min: "77.0.3"
-  # #159: linux-ppc64le doesn't compile
-  use_mypyc: ${{ "0" if target_platform == "linux-ppc64le" else "1" }}
   # test
   ## using current `python_min: 3.11` finds an `[unreachable]`
   python_self_check: "3.10"
+  # overload the global pinning, as otherwise we get two `noarch` builds
+  python_check_max: "3.15"
   py_bin: ${{ "so" if unix else "pyd" }}
 
 recipe:
@@ -24,62 +24,102 @@ recipe:
   version: ${{ version }}
 
 source:
-  url: https://pypi.org/packages/source/m/mypy/mypy-${{ version }}.tar.gz
+  url: https://files.pythonhosted.org/packages/source/m/mypy/mypy-${{ version }}.tar.gz
   sha256: 98b7f06ae06aa27862e051eb6ac72292f23f6dc2db0a38086febec62d4256ad6
 
 build:
-  number: 1
-  # fails after two hours with:
-  # {standard input}:19746030: Error: operand out of range (0xfffffffffdfce3e8 is not between 0xfffffffffe000000 and 0x1fffffc)
-  skip: target_platform == "linux-ppc64le" and "cp314t" in python
+  number: 2
+  skip:
+    # does not compile, no upstream support
+    - target_platform == "linux-ppc64le"
 
 outputs:
   - package:
       name: mypy
     build:
+      noarch: ${{ "python" if use_noarch }}
       script:
         env:
-          MYPY_USE_MYPYC: ${{ use_mypyc }}
+          MYPY_USE_MYPYC: ${{ "0" if use_noarch else "1" }}
         content:
           - ${{ PYTHON }} -m pip install . --no-deps -vv --no-build-isolation --disable-pip-version-check --check-build-dependencies
       python:
         entry_points:
-          - mypy = mypy.__main__:console_entry
-          - stubgen = mypy.stubgen:main
           - dmypy = mypy.dmypy.client:console_entry
-          - stubtest = mypy.stubtest:main
+          - mypy = mypy.__main__:console_entry
           - mypyc = mypyc.__main__:main
+          - stubgen = mypy.stubgen:main
+          - stubtest = mypy.stubtest:main
     requirements:
       build:
-        - if: build_platform != host_platform
+        - if: not use_noarch
           then:
-            - ast-serialize >=${{ ast_serialize_min }},<${{ ast_serialize_max }}
-            - cross-python_${{ host_platform }}
-            - python
-            - python-librt >=${{ python_librt_min }}
-        - ${{ compiler("c") }}
-        - ${{ stdlib("c") }}
+          - if: build_platform != host_platform
+            then:
+              - ast-serialize >=${{ ast_serialize_min }},<${{ ast_serialize_max }}
+              - cross-python_${{ host_platform }}
+              - python
+              - python-librt >=${{ python_librt_min }}
+          - ${{ compiler("c") }}
+          - ${{ stdlib("c") }}
       host:
         - ast-serialize >=${{ ast_serialize_min }},<${{ ast_serialize_max }}
         - mypy_extensions >=${{ mypy_extensions_min }}
         - pathspec >=${{ pathspec_min }}
         - pip
-        - python
         - python-librt >=${{ python_librt_min }}
         - setuptools >=${{ setuptools_min }}
         - types-psutil
         - types-setuptools
         - typing_extensions >=${{ typing_extensions_min }}
+        - if: use_noarch
+          then:
+            - python ${{ python_min }}.*
+          else:
+            - python
       run:
         - ast-serialize >=${{ ast_serialize_min }},<${{ ast_serialize_max }}
         - mypy_extensions >=${{ mypy_extensions_min }}
         - pathspec >=${{ pathspec_min }}
-        - python
         - python-librt >=${{ python_librt_min }}
         - typing_extensions >=${{ typing_extensions_min }}
         # extra: dmypy
         - psutil >=${{ psutil_min }}
+        - if: use_noarch
+          then:
+            - python >=${{ python_min }}
+          else:
+            - python
     tests:
+      - package_contents:
+          strict: true
+          bin:
+            - if: not use_noarch
+              then:
+              - dmypy
+              - mypy
+              - mypyc
+              - stubgen
+              - stubtest
+          files:
+            - if: not use_noarch
+              then:
+                - if: unix or (win and match(python, ">=3.15"))
+                  then:
+                    - lib/python*/site-packages/*__mypyc.*.${{ py_bin }}
+                  else:
+                    - Lib/site-packages/*__mypyc.*.${{ py_bin }}
+                - if: win
+                  then:
+                    - Scripts/{dmypy,mypy,mypyc,stubgen,stubtest}-script.py
+          site_packages:
+            - mypy/**
+            - mypyc/**
+            - mypy-${{ version }}.dist-info/**
+            - if: not use_noarch
+              then:
+                - mypy/*.${{ py_bin }}
+      # basic pip check
       - python:
           imports:
             - mypy
@@ -87,20 +127,41 @@ outputs:
             - mypy.plugins
             - mypy.server
           pip_check: true
-      - package_contents:
-          site_packages:
-            - mypy/**
-            - mypy-${{ version }}.dist-info/**
-            - if: use_mypyc == "1"
+          python_version:
+            - if: use_noarch
               then:
-                - mypy/*.${{ py_bin }}
-      - script:
+                - ${{ python_min }}.*
+                - ${{ python_check_max }}.*
+              else:
+                - "*"
+      # explicit check of minimum runtime pins
+      - requirements:
+          run:
+            - pip
+            - ast-serialize ${{ ast_serialize_min }}.*
+            - mypy_extensions ${{ mypy_extensions_min }}.*
+            - pathspec ${{ pathspec_min }}.*
+            - python-librt ${{ python_librt_min }}.*
+            - typing_extensions ${{ typing_extensions_min }}.*
+            - if: use_noarch
+              then:
+                - python ${{ python_min }}.*
+        script:
+          - pip check
+      # command line
+      - requirements:
+          run:
+            - if: use_noarch
+              then:
+                - python ${{ python_min }}.*
+        script:
           - mkdir tmp || md tmp
           - cd tmp
           - dmypy --help
           - mypy --help
           - stubgen --help
           - stubtest --help
+      # self-test
       - files:
           source:
             - mypy_self_check.ini
@@ -115,24 +176,21 @@ outputs:
             - pytest-xdist
             - setuptools
             - types-psutil
+            - if: use_noarch
+              then:
+                - python ${{ python_min }}.*
         script:
           # 20 tests fail due to assumptions about relative paths in site-packages
           # - pytest -vv --tb=long --color=yes --pyargs mypy
           - mypy -p mypy --num-workers=2 --config-file=mypy_self_check.ini --python-version=${{ python_self_check }}
-      # explicit check of minimum runtime pins
-      - requirements:
-          run:
-            - pip
-            - ast-serialize ${{ ast_serialize_min }}.*
-            - mypy_extensions ${{ mypy_extensions_min }}.*
-            - pathspec ${{ pathspec_min }}.*
-            - python-librt ${{ python_librt_min }}.*
-            - typing_extensions ${{ typing_extensions_min }}.*
-        script:
-          - pip check
 
   - package:
       name: mypyc
+    build:
+      skip:
+        # this will get the wrong compiler
+        - host_platform != target_platform
+        - use_noarch
     requirements:
       host:
         - python
