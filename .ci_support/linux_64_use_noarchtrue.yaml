@@ -19,6 +19,27 @@ pin_run_as_build:
     min_pin: x.x
     max_pin: x.x
 python:
+- 3.11.* *_cpython
 - 3.12.* *_cpython
+- 3.13.* *_cp313
+- 3.14.* *_cp314
+- 3.14.* *_cp314t
+- 3.15.* *_cp315
+- 3.15.* *_cp315t
+python_check_max:
+- '3.14'
+- '3.14'
+- '3.14'
+- '3.14'
+- '3.14'
+- '3.15'
+- '3.15'
+python_min:
+- '3.11'
 target_platform:
 - linux-64
+use_noarch:
+- true
+zip_keys:
+- - python
+  - python_check_max
