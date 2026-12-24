@@ -1,0 +1,3 @@
+use_noarch:
+  - false
+  - true  # [linux64]
