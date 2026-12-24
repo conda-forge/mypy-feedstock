@@ -15,6 +15,7 @@ context:
   # test
   ## using current `python_min: 3.11` finds an `[unreachable]`
   python_self_check: "3.10"
+  # overload the global pinning, as otherwise we get two `noarch` builds
   python_check_max: "3.15"
   py_bin: ${{ "so" if unix else "pyd" }}
 
@@ -103,7 +104,14 @@ outputs:
           files:
             - if: not use_noarch
               then:
-                - lib/python*/site-packages/*__mypyc.*.${{ py_bin }}
+                - if: unix or (win and match(python, ">=3.15"))
+                  then:
+                    - lib/python*/site-packages/*__mypyc.*.${{ py_bin }}
+                  else:
+                    - Lib/site-packages/*__mypyc.*.${{ py_bin }}
+                - if: win
+                  then:
+                    - Scripts/{dmypy,mypy,mypyc,stubgen,stubtest}-script.py
           site_packages:
             - mypy/**
             - mypyc/**
