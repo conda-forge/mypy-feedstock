@@ -14,7 +14,8 @@ context:
   setuptools_min: "77.0.3"
   # test
   ## using current `python_min: 3.11` finds an `[unreachable]`
-  python_self_check: "3.10"
+  python_self_check: "3.11"
+  python_check_max: "3.15"
   py_bin: ${{ "so" if unix else "pyd" }}
 
 recipe:
@@ -92,11 +93,13 @@ outputs:
       - package_contents:
           strict: true
           bin:
-            - dmypy
-            - mypy
-            - mypyc
-            - stubgen
-            - stubtest
+            - if: not use_noarch
+              then:
+              - dmypy
+              - mypy
+              - mypyc
+              - stubgen
+              - stubtest
           files:
             - if: not use_noarch
               then:
